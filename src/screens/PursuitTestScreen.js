@@ -1,0 +1,391 @@
+import React, { useMemo, useState } from 'react';
+import {
+  StyleSheet, Text, View, TouchableOpacity, ScrollView, TextInput, Alert, useWindowDimensions,
+} from 'react-native';
+import { WebView } from 'react-native-webview';
+import { useI18n } from '../i18n';
+import { CFG, analyze } from '../metrics';
+import * as testStore from '../tests';
+import { exportPursuitPdf } from '../pdf';
+
+const MP = '0.10.14';
+
+const L = {
+  vi: {
+    title: 'Theo dõi mắt chậm (Smooth Pursuit)', anon: 'Ẩn danh (kết quả không được lưu)', patient: 'Bệnh nhân',
+    ins1: '• Giữ đầu yên, chỉ dùng mắt.',
+    ins2: '• Đặt điện thoại cách mặt 30-40 cm, ngang tầm mắt, đủ sáng.',
+    ins3: '• Bước 1: nhìn chấm đỏ ở mép trái rồi mép phải (hiệu chỉnh).\n• Bước 2: đếm ngược 3 giây.\n• Bước 3: nhìn theo chấm di chuyển khoảng 20 giây.',
+    start: 'Bắt đầu test', back: 'Quay lại', error: 'Lỗi',
+    calibFail: 'Hiệu chỉnh thất bại. Hãy giữ đầu yên, đủ sáng và thử lại.',
+    loadFail: 'Không khởi động được camera hoặc mô hình (cần mạng, cần cho phép camera).',
+    analyzeFail: 'Dữ liệu quá ít để tính. Hãy thử lại ở nơi đủ sáng.',
+    result: 'Kết quả', gain: 'Pursuit gain', sacc: 'Số lần quét sửa (ước lượng)', quality: 'Chất lượng tín hiệu',
+    lag: 'Độ trễ', corr: 'Độ khớp với chấm', trace: 'Vị trí mắt (xanh) so với chấm (xám)',
+    notes: 'Ghi chú lâm sàng (tùy chọn)', save: 'Lưu vào hồ sơ', saved: 'Đã lưu vào lịch sử bệnh nhân.',
+    repeat: 'Lặp lại test', lowQ: 'Chất lượng thấp, nên lặp lại test.',
+    ref: 'Ngưỡng màu chỉ là giá trị tham chiếu minh họa; bác sĩ quyết định lâm sàng. Đây là công cụ hỗ trợ sàng lọc, không phải thiết bị chẩn đoán.',
+    green: 'Trong giới hạn', yellow: 'Cần theo dõi', red: 'Bất thường',
+    good: 'Tốt', fair: 'Trung bình', poor: 'Kém',
+    w_loading: 'Đang tải mô hình và mở camera...', w_look: 'Nhìn vào chấm đỏ', w_follow: 'Nhìn theo chấm đỏ, giữ đầu yên',
+    w_pause: 'Tạm dừng', w_resume: 'Tiếp tục', w_cancel: 'Hủy', w_quality: 'Tín hiệu',
+  },
+  en: {
+    title: 'Smooth Pursuit', anon: 'Anonymous (result not saved)', patient: 'Patient',
+    ins1: '• Keep your head still, use your eyes only.',
+    ins2: '• Hold the phone 30-40 cm away at eye level, with good lighting.',
+    ins3: '• Step 1: look at the red dot at the left edge, then the right edge (calibration).\n• Step 2: 3-second countdown.\n• Step 3: follow the moving dot for about 20 seconds.',
+    start: 'Start test', back: 'Back', error: 'Error',
+    calibFail: 'Calibration failed. Keep your head still, use good lighting and try again.',
+    loadFail: 'Could not start the camera or model (internet and camera permission required).',
+    analyzeFail: 'Too little data to analyse. Try again in better lighting.',
+    result: 'Result', gain: 'Pursuit gain', sacc: 'Corrective saccades (estimate)', quality: 'Signal quality',
+    lag: 'Latency', corr: 'Match with target', trace: 'Eye position (blue) vs target (grey)',
+    notes: 'Clinical notes (optional)', save: 'Save to record', saved: 'Saved to the patient history.',
+    repeat: 'Repeat test', lowQ: 'Low quality, consider repeating the test.',
+    ref: 'Colour thresholds are illustrative reference values; the clinician decides. This is a screening aid, not a diagnostic device.',
+    green: 'Within range', yellow: 'Monitor', red: 'Abnormal',
+    good: 'Good', fair: 'Fair', poor: 'Poor',
+    w_loading: 'Loading model and opening camera...', w_look: 'Look at the red dot', w_follow: 'Follow the red dot, keep your head still',
+    w_pause: 'Pause', w_resume: 'Resume', w_cancel: 'Cancel', w_quality: 'Signal',
+  },
+};
+
+function buildHtml(S) {
+  const txt = {
+    loading: S.w_loading, lookDot: S.w_look, follow: S.w_follow, pause: S.w_pause, resume: S.w_resume,
+    cancel: S.w_cancel, quality: S.w_quality, good: S.good, fair: S.fair, poor: S.poor,
+  };
+  return `<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-apple-system,Helvetica,sans-serif;color:#fff}
+#dot{position:fixed;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#ff3b30;display:none}
+#msg{position:fixed;top:14%;left:0;right:0;text-align:center;font-size:21px;padding:0 20px}
+#big{position:fixed;top:36%;left:0;right:0;text-align:center;font-size:90px;font-weight:bold}
+#q{position:fixed;top:60px;left:12px;padding:6px 12px;border-radius:14px;font-size:15px;font-weight:bold;background:#444}
+video{position:fixed;right:10px;bottom:90px;width:96px;border-radius:8px;opacity:.85;transform:scaleX(-1)}
+#bar{position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center}
+button{font-size:17px;padding:10px 22px;border:0;border-radius:10px;color:#fff;background:#3a3a3c;margin:0 8px}
+</style></head>
+<body>
+<div id="msg"></div><div id="big"></div><div id="dot"></div><div id="q"></div>
+<video id="v" playsinline muted autoplay></video>
+<div id="bar"><button id="pause"></button><button id="cancel"></button></div>
+<script type="module">
+const C = ${JSON.stringify(CFG)};
+const TXT = ${JSON.stringify(txt)};
+const $ = (id) => document.getElementById(id);
+const post = (o) => window.ReactNativeWebView.postMessage(JSON.stringify(o));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const setDot = (p) => { $('dot').style.left = ((0.5 + p * 0.45) * window.innerWidth) + 'px'; };
+const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+$('pause').textContent = TXT.pause;
+$('cancel').textContent = TXT.cancel;
+$('msg').textContent = TXT.loading;
+
+let cancelled = false, paused = false, phase = 'init';
+let curH = null, hL = 0, hR = 0, last = -1, runFrames = 0, runDet = 0, runStart = 0, pauseStart = 0;
+const recent = [], samples = [];
+let lm, v, stream;
+
+function stopCam() { if (stream) stream.getTracks().forEach((t) => t.stop()); }
+
+$('cancel').onclick = () => { cancelled = true; stopCam(); post({ type: 'cancel' }); };
+$('pause').onclick = () => {
+  if (phase !== 'run') return;
+  paused = !paused;
+  if (paused) { pauseStart = performance.now(); $('pause').textContent = TXT.resume; }
+  else { runStart += performance.now() - pauseStart; $('pause').textContent = TXT.pause; }
+};
+
+function updateQ() {
+  if (!recent.length) return;
+  const r = recent.reduce((a, b) => a + b, 0) / recent.length;
+  const q = r >= 0.95 ? 'good' : r >= 0.7 ? 'fair' : 'poor';
+  const el = $('q');
+  el.textContent = TXT.quality + ': ' + TXT[q];
+  el.style.background = q === 'good' ? '#1c8c3c' : q === 'fair' ? '#b58900' : '#c0392b';
+}
+
+function finish() {
+  if (phase === 'done') return;
+  phase = 'done';
+  stopCam();
+  post({ type: 'result', calib: { hL: hL, hR: hR }, samples: samples, frames: runFrames, det: runDet });
+}
+
+function step() {
+  if (cancelled || phase === 'done') return;
+  if (v.currentTime !== last) {
+    last = v.currentTime;
+    const res = lm.detectForVideo(v, performance.now());
+    let h = null;
+    if (res.faceLandmarks && res.faceLandmarks.length) {
+      const l = res.faceLandmarks[0];
+      if (l[468] && l[473]) {
+        const a = (l[468].x - l[33].x) / (l[133].x - l[33].x);
+        const b = (l[473].x - l[362].x) / (l[263].x - l[362].x);
+        h = (a + b) / 2;
+      }
+    }
+    curH = h;
+    recent.push(h === null ? 0 : 1);
+    if (recent.length > 30) recent.shift();
+    updateQ();
+    if (phase === 'run' && !paused) {
+      runFrames++;
+      if (h !== null) runDet++;
+      samples.push([Math.round(performance.now() - runStart), h === null ? null : Math.round(h * 10000) / 10000]);
+    }
+  }
+  if (phase === 'run' && !paused) {
+    const t = performance.now() - runStart;
+    setDot(C.amp * Math.sin(2 * Math.PI * C.freq * t / 1000));
+    if (t >= C.dur) { finish(); return; }
+  }
+  requestAnimationFrame(step);
+}
+
+async function calibrate(p) {
+  setDot(p);
+  $('dot').style.display = 'block';
+  $('msg').textContent = TXT.lookDot;
+  await sleep(1000);
+  const vals = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < 1200) {
+    if (cancelled) return null;
+    if (curH !== null) vals.push(curH);
+    await sleep(20);
+  }
+  return vals.length >= 15 ? med(vals) : null;
+}
+
+(async () => {
+  try {
+    const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP}/vision_bundle.mjs');
+    const fileset = await mod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP}/wasm');
+    lm = await mod.FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+        delegate: 'GPU',
+      },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+    });
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: 640, height: 480, frameRate: { ideal: 60 } },
+    });
+    v = $('v');
+    v.srcObject = stream;
+    await v.play();
+    requestAnimationFrame(step);
+    await sleep(800);
+
+    const a = await calibrate(-1);
+    if (cancelled) return;
+    const b = a === null ? null : await calibrate(1);
+    if (cancelled) return;
+    if (a === null || b === null || Math.abs(b - a) < 0.04) { post({ type: 'error', code: 'calib' }); return; }
+    hL = a; hR = b;
+
+    setDot(0);
+    $('msg').textContent = TXT.follow;
+    for (let i = 3; i > 0; i--) {
+      if (cancelled) return;
+      $('big').textContent = String(i);
+      await sleep(1000);
+    }
+    $('big').textContent = '';
+    $('msg').textContent = '';
+    phase = 'run';
+    runStart = performance.now();
+  } catch (e) {
+    post({ type: 'error', code: 'load', message: String(e && e.message ? e.message : e) });
+  }
+})();
+</script></body></html>`;
+}
+
+const COLORS = { green: '#34C759', yellow: '#FF9500', red: '#FF3B30' };
+const QCOLOR = { good: '#34C759', fair: '#FF9500', poor: '#FF3B30' };
+
+function Chart({ tg, e, width }) {
+  const H = 140;
+  const W = width - 42;
+  const px = (i) => (i / (tg.length - 1)) * (W - 4);
+  const py = (val) => {
+    const c = Math.max(-1.3, Math.min(1.3, val));
+    return (1 - (c + 1.3) / 2.6) * (H - 4);
+  };
+  return (
+    <View style={{ height: H, width: W, backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8 }}>
+      {tg.map((val, i) => (
+        <View key={'t' + i} style={{ position: 'absolute', left: px(i), top: py(val), width: 3, height: 3, borderRadius: 2, backgroundColor: '#bbb' }} />
+      ))}
+      {e.map((val, i) => (
+        <View key={'e' + i} style={{ position: 'absolute', left: px(i), top: py(val), width: 4, height: 4, borderRadius: 2, backgroundColor: '#007AFF' }} />
+      ))}
+    </View>
+  );
+}
+
+export default function PursuitTestScreen({ user, patient, onBack }) {
+  const { lang } = useI18n();
+  const S = L[lang] || L.vi;
+  const { width } = useWindowDimensions();
+  const uid = user && user.id ? user.id : 'unknown';
+
+  const [phase, setPhase] = useState('intro'); // intro | running | result
+  const [runId, setRunId] = useState(0);
+  const [result, setResult] = useState(null);
+  const [notes, setNotes] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  const html = useMemo(() => buildHtml(S), [lang]);
+
+  const start = () => {
+    setRunId((r) => r + 1);
+    setResult(null);
+    setNotes('');
+    setSaved(false);
+    setPhase('running');
+  };
+
+  const onMessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.nativeEvent.data); } catch (err) { return; }
+    if (m.type === 'result') {
+      const r = analyze(m);
+      if (!r.ok) { Alert.alert(S.error, S.analyzeFail); setPhase('intro'); return; }
+      setResult(r);
+      setPhase('result');
+    } else if (m.type === 'cancel') {
+      setPhase('intro');
+    } else if (m.type === 'error') {
+      Alert.alert(S.error, m.code === 'calib' ? S.calibFail : S.loadFail + (m.message ? '\n' + m.message : ''));
+      setPhase('intro');
+    }
+  };
+
+  const save = async () => {
+    if (!patient || !result || saved) return;
+    await testStore.addTest(uid, {
+      patientId: patient.id,
+      patientName: patient.name,
+      type: 'pursuit',
+      notes: notes.trim(),
+      ...result,
+    });
+    setSaved(true);
+    Alert.alert('OK', S.saved);
+  };
+    const exportPdf = async () => {
+    try {
+      await exportPursuitPdf({ patient, result, notes, lang });
+    } catch (e) {
+      Alert.alert(S.error, String(e && e.message ? e.message : e));
+    }
+  };
+
+  if (phase === 'running') {
+    return (
+      <WebView
+        key={runId}
+        originWhitelist={['*']}
+        source={{ html, baseUrl: 'https://example.com' }}
+        javaScriptEnabled
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        mediaCapturePermissionGrantType="grant"
+        onMessage={onMessage}
+        style={{ flex: 1, backgroundColor: '#000' }}
+      />
+    );
+  }
+
+  if (phase === 'result' && result) {
+    return (
+      <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>{S.result}</Text>
+        <Text style={styles.sub}>{patient ? `${S.patient}: ${patient.name}` : S.anon}</Text>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>{S.gain}</Text>
+          <Text style={[styles.big, { color: COLORS[result.flags.gain] }]}>{result.gain.toFixed(2)}</Text>
+          <Text style={{ color: COLORS[result.flags.gain], fontWeight: 'bold' }}>{S[result.flags.gain]}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>{S.sacc}</Text>
+          <Text style={[styles.big, { color: COLORS[result.flags.sacc] }]}>{result.saccades}</Text>
+          <Text style={{ color: COLORS[result.flags.sacc], fontWeight: 'bold' }}>{S[result.flags.sacc]}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>{S.quality}</Text>
+          <Text style={[styles.mid, { color: QCOLOR[result.quality] }]}>{S[result.quality]}</Text>
+          <Text style={styles.small}>
+            {S.lag}: {result.lagMs} ms • {S.corr}: {result.corr} • {Math.round(result.detRatio * 100)}%
+          </Text>
+          {result.quality === 'poor' && <Text style={styles.warn}>{S.lowQ}</Text>}
+        </View>
+
+        <Text style={styles.label}>{S.trace}</Text>
+        <Chart tg={result.trace.tg} e={result.trace.e} width={width} />
+
+        <Text style={[styles.label, { marginTop: 16 }]}>{S.notes}</Text>
+        <TextInput style={styles.input} value={notes} onChangeText={setNotes} multiline placeholder="..." placeholderTextColor="#999" />
+
+        {patient ? (
+          <TouchableOpacity style={[styles.btn, { backgroundColor: saved ? '#8E8E93' : '#34C759' }]} onPress={save} disabled={saved}>
+            <Text style={styles.btnText}>{saved ? S.saved : S.save}</Text>
+          </TouchableOpacity>
+        ) : (
+          <Text style={styles.small}>{S.anon}</Text>
+        )}
+        <TouchableOpacity style={[styles.btn, { backgroundColor: '#AF52DE' }]} onPress={exportPdf}>
+        <Text style={styles.btnText}>📄 PDF</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.btn} onPress={start}><Text style={styles.btnText}>{S.repeat}</Text></TouchableOpacity>
+        <Text style={styles.ref}>{S.ref}</Text>
+        <TouchableOpacity onPress={onBack} style={styles.linkBtn}><Text style={styles.link}>{S.back}</Text></TouchableOpacity>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.pad}>
+      <Text style={styles.title}>{S.title}</Text>
+      <Text style={styles.sub}>{patient ? `${S.patient}: ${patient.name}` : S.anon}</Text>
+      <View style={styles.card}>
+        <Text style={styles.ins}>{S.ins1}</Text>
+        <Text style={styles.ins}>{S.ins2}</Text>
+        <Text style={styles.ins}>{S.ins3}</Text>
+      </View>
+      <TouchableOpacity style={styles.btn} onPress={start}><Text style={styles.btnText}>{S.start}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={onBack} style={styles.linkBtn}><Text style={styles.link}>{S.back}</Text></TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  pad: { flexGrow: 1, padding: 20, paddingTop: 60, backgroundColor: '#f5f5f5' },
+  title: { fontSize: 22, fontWeight: 'bold', textAlign: 'center', color: '#222' },
+  sub: { textAlign: 'center', color: '#666', marginTop: 6, marginBottom: 16, fontSize: 15 },
+  card: { backgroundColor: '#fff', borderRadius: 10, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#eee', alignItems: 'center' },
+  ins: { fontSize: 17, lineHeight: 25, color: '#333', alignSelf: 'stretch', marginBottom: 8 },
+  label: { fontSize: 14, color: '#555', marginBottom: 4 },
+  big: { fontSize: 44, fontWeight: 'bold' },
+  mid: { fontSize: 26, fontWeight: 'bold' },
+  small: { fontSize: 13, color: '#777', marginTop: 4, textAlign: 'center' },
+  warn: { color: '#FF3B30', marginTop: 6, fontWeight: 'bold' },
+  input: { backgroundColor: '#fff', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#ddd', fontSize: 16, minHeight: 70, marginBottom: 12 },
+  btn: { backgroundColor: '#007AFF', padding: 15, borderRadius: 8, alignItems: 'center', marginBottom: 10 },
+  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 17 },
+  linkBtn: { alignItems: 'center', paddingVertical: 12 },
+  link: { color: '#007AFF', fontSize: 16 },
+  ref: { fontSize: 12, color: '#888', marginTop: 8, textAlign: 'center' },
+});

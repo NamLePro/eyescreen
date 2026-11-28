@@ -1,0 +1,74 @@
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+
+const T = {
+  vi: {
+    title: 'Báo cáo sàng lọc chuyển động mắt', test: 'Bài test: Smooth Pursuit', patient: 'Bệnh nhân', anon: 'Ẩn danh',
+    dob: 'Ngày sinh', id: 'ID', date: 'Ngày giờ', gain: 'Pursuit gain', sacc: 'Số lần quét sửa (ước lượng)',
+    quality: 'Chất lượng tín hiệu', lag: 'Độ trễ', corr: 'Độ khớp với chấm', dur: 'Thời lượng', notes: 'Ghi chú lâm sàng',
+    trace: 'Vị trí mắt (xanh) so với chấm (xám)', ref: 'Ngưỡng màu chỉ là giá trị tham chiếu minh họa. Đây là công cụ hỗ trợ sàng lọc, không phải thiết bị chẩn đoán; bác sĩ quyết định lâm sàng.',
+    green: 'Trong giới hạn', yellow: 'Cần theo dõi', red: 'Bất thường', good: 'Tốt', fair: 'Trung bình', poor: 'Kém',
+  },
+  en: {
+    title: 'Eye Movement Screening Report', test: 'Test: Smooth Pursuit', patient: 'Patient', anon: 'Anonymous',
+    dob: 'Date of birth', id: 'ID', date: 'Date/time', gain: 'Pursuit gain', sacc: 'Corrective saccades (estimate)',
+    quality: 'Signal quality', lag: 'Latency', corr: 'Match with target', dur: 'Duration', notes: 'Clinical notes',
+    trace: 'Eye position (blue) vs target (grey)', ref: 'Colour thresholds are illustrative reference values. This is a screening aid, not a diagnostic device; the clinician decides.',
+    green: 'Within range', yellow: 'Monitor', red: 'Abnormal', good: 'Good', fair: 'Fair', poor: 'Poor',
+  },
+};
+
+const COLORS = { green: '#1c8c3c', yellow: '#d98200', red: '#d92d20' };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function svg(trace) {
+  const W = 600, H = 200;
+  const pt = (arr) =>
+    arr
+      .map((v, i) => {
+        const c = Math.max(-1.3, Math.min(1.3, v));
+        return ((i / (arr.length - 1)) * W).toFixed(1) + ',' + ((1 - (c + 1.3) / 2.6) * H).toFixed(1);
+      })
+      .join(' ');
+  return `<svg width="100%" viewBox="0 0 ${W} ${H}" style="border:1px solid #ccc;border-radius:6px">
+    <polyline fill="none" stroke="#aaa" stroke-width="2" points="${pt(trace.tg)}"/>
+    <polyline fill="none" stroke="#007AFF" stroke-width="2" points="${pt(trace.e)}"/></svg>`;
+}
+
+export async function exportPursuitPdf({ patient, result, notes, lang, createdAt }) {
+  const S = T[lang] || T.vi;
+  const when = new Date(createdAt || Date.now()).toLocaleString();
+  const html = `<html><head><meta charset="utf-8"><style>
+    body{font-family:-apple-system,Helvetica,sans-serif;padding:28px;color:#222}
+    h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:18px 0 6px}
+    table{border-collapse:collapse;width:100%} td{padding:6px 8px;border-bottom:1px solid #eee;font-size:14px}
+    td:first-child{color:#666;width:48%} .small{font-size:11px;color:#777;margin-top:18px}
+  </style></head><body>
+    <h1>${esc(S.title)}</h1><div>${esc(S.test)}</div>
+    <h2>${esc(S.patient)}</h2>
+    <table>
+      <tr><td>${esc(S.patient)}</td><td>${esc(patient ? patient.name : S.anon)}</td></tr>
+      ${patient ? `<tr><td>${esc(S.dob)}</td><td>${esc(patient.dob || '—')}</td></tr>
+      <tr><td>${esc(S.id)}</td><td>${esc(patient.patientCode || '—')}</td></tr>` : ''}
+      <tr><td>${esc(S.date)}</td><td>${esc(when)}</td></tr>
+    </table>
+    <h2>${esc(S.test)}</h2>
+    <table>
+      <tr><td>${esc(S.gain)}</td><td><b style="color:${COLORS[result.flags.gain]}">${result.gain.toFixed(2)}</b> (${esc(S[result.flags.gain])})</td></tr>
+      <tr><td>${esc(S.sacc)}</td><td><b style="color:${COLORS[result.flags.sacc]}">${result.saccades}</b> (${esc(S[result.flags.sacc])})</td></tr>
+      <tr><td>${esc(S.quality)}</td><td>${esc(S[result.quality])} (${Math.round(result.detRatio * 100)}%)</td></tr>
+      <tr><td>${esc(S.lag)}</td><td>${result.lagMs} ms</td></tr>
+      <tr><td>${esc(S.corr)}</td><td>${result.corr}</td></tr>
+      <tr><td>${esc(S.dur)}</td><td>${Math.round(result.durationMs / 1000)} s</td></tr>
+    </table>
+    <h2>${esc(S.trace)}</h2>${svg(result.trace)}
+    ${notes ? `<h2>${esc(S.notes)}</h2><div>${esc(notes)}</div>` : ''}
+    <div class="small">${esc(S.ref)}</div>
+  </body></html>`;
+
+  const { uri } = await Print.printToFileAsync({ html });
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+  }
+  return uri;
+}
