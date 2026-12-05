@@ -6,6 +6,8 @@ import { WebView } from 'react-native-webview';
 import { useI18n } from '../i18n';
 import { CFG, analyze } from '../metrics';
 import * as testStore from '../tests';
+import { withKit } from '../webkit';
+import { log as logAudit } from '../audit';
 import { exportPursuitPdf } from '../pdf';
 
 const MP = '0.10.14';
@@ -65,13 +67,15 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-appl
 #msg{position:fixed;top:14%;left:0;right:0;text-align:center;font-size:21px;padding:0 20px}
 #big{position:fixed;top:36%;left:0;right:0;text-align:center;font-size:90px;font-weight:bold}
 #q{position:fixed;top:60px;left:12px;padding:6px 12px;border-radius:14px;font-size:15px;font-weight:bold;background:#444}
-video{position:fixed;right:10px;bottom:90px;width:96px;border-radius:8px;opacity:.85;transform:scaleX(-1)}
+video{position:fixed;right:10px;bottom:90px;width:96px;border-radius:8px;opacity:.85;transform:scaleX(-1)}video{position:fixed;right:10px;bottom:90px;width:200px;height:150px;object-fit:cover;border-radius:8px;opacity:.9;transform:scaleX(-1)}
+#ov{position:fixed;right:10px;bottom:90px;width:200px;height:150px;transform:scaleX(-1);pointer-events:none}
 #bar{position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center}
 button{font-size:17px;padding:10px 22px;border:0;border-radius:10px;color:#fff;background:#3a3a3c;margin:0 8px}
 </style></head>
 <body>
 <div id="msg"></div><div id="big"></div><div id="dot"></div><div id="q"></div>
 <video id="v" playsinline muted autoplay></video>
+<canvas id="ov" width="200" height="150"></canvas>
 <div id="bar"><button id="pause"></button><button id="cancel"></button></div>
 <script type="module">
 const C = ${JSON.stringify(CFG)};
@@ -116,6 +120,17 @@ function finish() {
   post({ type: 'result', calib: { hL: hL, hR: hR }, samples: samples, frames: runFrames, det: runDet });
 }
 
+const ov = $('ov'), octx = ov.getContext('2d');
+function drawOv(res) {
+  octx.clearRect(0, 0, ov.width, ov.height);
+  if (!res.faceLandmarks || !res.faceLandmarks.length) return;
+  const l = res.faceLandmarks[0];
+  octx.fillStyle = '#34c759';
+  [33, 133, 362, 263].forEach((i) => { octx.beginPath(); octx.arc(l[i].x * ov.width, l[i].y * ov.height, 2, 0, 6.283); octx.fill(); });
+  octx.fillStyle = '#ff3b30';
+  [468, 473].forEach((i) => { octx.beginPath(); octx.arc(l[i].x * ov.width, l[i].y * ov.height, 3, 0, 6.283); octx.fill(); });
+}
+
 function step() {
   if (cancelled || phase === 'done') return;
   if (v.currentTime !== last) {
@@ -131,6 +146,7 @@ function step() {
       }
     }
     curH = h;
+    drawOv(res);
     recent.push(h === null ? 0 : 1);
     if (recent.length > 30) recent.shift();
     updateQ();
@@ -184,12 +200,21 @@ async function calibrate(p) {
     requestAnimationFrame(step);
     await sleep(800);
 
-    const a = await calibrate(-1);
-    if (cancelled) return;
-    const b = a === null ? null : await calibrate(1);
-    if (cancelled) return;
-    if (a === null || b === null || Math.abs(b - a) < 0.04) { post({ type: 'error', code: 'calib' }); return; }
-    hL = a; hR = b;
+    const P = [-1, 1, 0, -0.5, 0.5];
+    const xs = [], ys = [];
+    for (let i = 0; i < P.length; i++) {
+      const m = await calibrate(P[i]);
+      if (cancelled) return;
+      if (m === null) { post({ type: 'error', code: 'calib' }); return; }
+      xs.push(P[i]); ys.push(m);
+    }
+    const n = xs.length;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; }
+    const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    const icpt = (sy - slope * sx) / n;
+    if (Math.abs(slope) < 0.02) { post({ type: 'error', code: 'calib' }); return; }
+    hL = icpt - slope; hR = icpt + slope;
 
     setDot(0);
     $('msg').textContent = TXT.follow;
@@ -244,8 +269,7 @@ export default function PursuitTestScreen({ user, patient, onBack }) {
   const [notes, setNotes] = useState('');
   const [saved, setSaved] = useState(false);
 
-  const html = useMemo(() => buildHtml(S), [lang]);
-
+  const html = useMemo(() => withKit(buildHtml(S), lang), [lang]);
   const start = () => {
     setRunId((r) => r + 1);
     setResult(null);
@@ -285,6 +309,7 @@ export default function PursuitTestScreen({ user, patient, onBack }) {
     const exportPdf = async () => {
     try {
       await exportPursuitPdf({ patient, result, notes, lang });
+      logAudit(uid, 'export_pdf', patient ? patient.name : 'anonymous');
     } catch (e) {
       Alert.alert(S.error, String(e && e.message ? e.message : e));
     }

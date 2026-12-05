@@ -3,6 +3,8 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList, Alert, S
 import { useI18n } from '../i18n';
 import * as store from '../patients';
 import * as testStore from '../tests';
+import Trend from '../Trend';
+import ReplayScreen from './ReplayScreen';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -14,10 +16,11 @@ const norm = (s) => {
     return str.toLowerCase();
   }
 };
+
 // Tự chèn dấu / khi gõ ngày sinh: 25 -> 25/ ; 2503 -> 25/03/ ; 25031990 -> 25/03/1990
 function formatDob(text, prev) {
   const d = text.replace(/\D/g, '').slice(0, 8);
-  const growing = text.length > (prev || '').length; // đang gõ thêm, không phải xóa
+  const growing = text.length > (prev || '').length;
   if (d.length <= 2) return d + (d.length === 2 && growing ? '/' : '');
   if (d.length <= 4) return d.slice(0, 2) + '/' + d.slice(2) + (d.length === 4 && growing ? '/' : '');
   return d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4);
@@ -43,6 +46,12 @@ function ageOf(dob) {
   let a = now.getFullYear() - +m[3];
   if (now.getMonth() + 1 < +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() < +m[1])) a -= 1;
   return a;
+}
+
+function testTitle(x) {
+  if (x.type === 'anti') return `Anti-Saccade • ${x.correctPct}% đúng`;
+  if (x.type === 'saccade') return `Saccade • ${x.avgLatency} ms • ${x.accuracy}%`;
+  return `Smooth Pursuit • gain ${x.gain}`;
 }
 
 const Field = (props) => (
@@ -78,7 +87,14 @@ function FormView({ patient, onSave, onCancel }) {
     <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{patient ? t('editPatient') : t('newPatient')}</Text>
       <Field placeholder={t('name')} value={name} onChangeText={setName} />
-      <Field placeholder={t('dob')} value={dob} onChangeText={(v) => setDob(formatDob(v, dob))} keyboardType="number-pad" maxLength={10} />      <Text style={styles.label}>{t('gender')}</Text>
+      <Field
+        placeholder={t('dob')}
+        value={dob}
+        onChangeText={(v) => setDob(formatDob(v, dob))}
+        keyboardType="number-pad"
+        maxLength={10}
+      />
+      <Text style={styles.label}>{t('gender')}</Text>
       <View style={styles.chipRow}>
         {genders.map(([k, label]) => (
           <TouchableOpacity key={k} style={[styles.chip, gender === k && styles.chipOn]} onPress={() => setGender(gender === k ? '' : k)}>
@@ -104,6 +120,8 @@ export default function PatientsScreen({ user, onBack, onStartTest }) {
   const [query, setQuery] = useState('');
   const [showTrash, setShowTrash] = useState(false);
   const [tests, setTests] = useState([]);
+  const [replay, setReplay] = useState(null);
+
   useEffect(() => {
     if (selectedId) {
       testStore.loadTests(uid).then((l) => setTests(l.filter((x) => x.patientId === selectedId)));
@@ -144,6 +162,9 @@ export default function PatientsScreen({ user, onBack, onStartTest }) {
       { text: t('deleteForever'), style: 'destructive', onPress: async () => { await store.hardDelete(uid, p.id); reload(); } },
     ]);
 
+  // FR-30: phát lại chuyển động mắt
+  if (replay) return <ReplayScreen test={replay} onBack={() => setReplay(null)} />;
+
   if (mode === 'form') {
     return <FormView patient={editing} onSave={handleSave} onCancel={() => { setEditing(null); setMode(selected && editing ? 'detail' : 'list'); }} />;
   }
@@ -151,6 +172,7 @@ export default function PatientsScreen({ user, onBack, onStartTest }) {
   if (mode === 'detail' && selected) {
     const a = ageOf(selected.dob);
     const gl = { male: t('male'), female: t('female'), other: t('other') }[selected.gender] || '—';
+    const rev = (arr) => arr.slice().reverse(); // cũ -> mới cho biểu đồ
     return (
       <ScrollView contentContainerStyle={styles.pad}>
         <Text style={styles.title}>{selected.name}</Text>
@@ -161,21 +183,28 @@ export default function PatientsScreen({ user, onBack, onStartTest }) {
         <Text style={styles.row}>{t('created')}: {new Date(selected.createdAt).toLocaleString()}</Text>
 
         <Text style={styles.section}>{t('testHistory')}</Text>
-  {tests.length === 0 ? (
+        {tests.length === 0 ? (
           <Text style={styles.muted}>{t('noTests')}</Text>
         ) : (
-          tests.map((x) => (
-            <View key={x.id} style={styles.card}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardName}>Smooth Pursuit • gain {x.gain}</Text>
-                <Text style={styles.cardMeta}>
-                  {new Date(x.createdAt).toLocaleString()} • {x.quality}{x.notes ? ' • ' + x.notes : ''}
-                </Text>
-              </View>
-            </View>
-          ))
+          <View>
+            <Trend label="Pursuit gain" color="#007AFF" values={rev(tests.filter((x) => x.type === 'pursuit').map((x) => x.gain))} />
+            <Trend label="Saccade latency" unit="ms" color="#FF9500" values={rev(tests.filter((x) => x.type === 'saccade').map((x) => x.avgLatency))} />
+            <Trend label="Anti-Saccade % đúng" unit="%" color="#34C759" values={rev(tests.filter((x) => x.type === 'anti').map((x) => x.correctPct))} />
+            {tests.map((x) => (
+              <TouchableOpacity key={x.id} style={styles.card} onPress={() => setReplay(x)}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardName}>{testTitle(x)}</Text>
+                  <Text style={styles.cardMeta}>
+                    {new Date(x.createdAt).toLocaleString()} • {x.quality}{x.notes ? ' • ' + x.notes : ''}
+                  </Text>
+                </View>
+                <Text style={styles.link}>▶</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         )}
-        <Btn label="▶ Smooth Pursuit" onPress={() => onStartTest(selected)} color="#34C759" />
+
+        <Btn label="▶ Làm test" onPress={() => onStartTest(selected)} color="#34C759" />
         <Btn label={t('edit')} onPress={() => { setEditing(selected); setMode('form'); }} />
         <Btn label={t('delete')} onPress={() => confirmDelete(selected)} color="#FF3B30" />
         <TouchableOpacity onPress={() => setMode('list')} style={styles.linkBtn}><Text style={styles.link}>{t('backList')}</Text></TouchableOpacity>
@@ -228,7 +257,7 @@ export default function PatientsScreen({ user, onBack, onStartTest }) {
           <Text style={styles.btnText}>🗑 {trashed.length}</Text>
         </TouchableOpacity>
       </View>
-            <TouchableOpacity onPress={() => onStartTest(null)} style={{ marginBottom: 8 }}>
+      <TouchableOpacity onPress={() => onStartTest(null)} style={{ marginBottom: 8 }}>
         <Text style={styles.link}>👤 {t('anonymous')}</Text>
       </TouchableOpacity>
 

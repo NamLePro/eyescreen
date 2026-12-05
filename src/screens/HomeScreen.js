@@ -1,9 +1,24 @@
 import React from 'react';
-import { StyleSheet, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
 import { useI18n } from '../i18n';
 
-export default function HomeScreen({ user, onLogout, onTutorial, onPatients, onCamera }) {
+// Đổi thành email của bạn để nhận phản hồi
+const FEEDBACK_EMAIL = 'your-email@example.com';
+
+export default function HomeScreen({ user, onLogout, onTutorial, onPatients, onCamera, onProfile, onSettings }) {
   const { t, lang, setLang } = useI18n();
+  const vi = lang !== 'en';
+
+  const feedback = async () => {
+    const subject = encodeURIComponent(vi ? 'Phản hồi / báo lỗi - Sàng lọc tiền đình' : 'Feedback / bug report - Vestibular Screening');
+    const body = encodeURIComponent(vi ? 'Mô tả vấn đề hoặc góp ý:\n\n' : 'Describe the issue or suggestion:\n\n');
+    try {
+      await Linking.openURL(`mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`);
+    } catch (e) {
+      Alert.alert(t('error'), vi ? 'Không mở được ứng dụng Mail.' : 'Could not open the Mail app.');
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>{t('welcome')}, {user && user.fullName}</Text>
@@ -14,6 +29,15 @@ export default function HomeScreen({ user, onLogout, onTutorial, onPatients, onC
       </TouchableOpacity>
       <TouchableOpacity style={[styles.btn, { backgroundColor: '#AF52DE' }]} onPress={onCamera}>
         <Text style={styles.btnText}>👁 {t('cameraTest')}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[styles.btn, { backgroundColor: '#34C759' }]} onPress={onProfile}>
+        <Text style={styles.btnText}>👤 {vi ? 'Hồ sơ clinician' : 'Clinician profile'}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[styles.btn, { backgroundColor: '#FF9500' }]} onPress={feedback}>
+        <Text style={styles.btnText}>✉️ {vi ? 'Phản hồi / báo lỗi' : 'Feedback / bug report'}</Text>
+      </TouchableOpacity>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: '#8E8E93' }]} onPress={onSettings}>
+        <Text style={styles.btnText}>⚙️ {vi ? 'Cài đặt và nhật ký' : 'Settings and audit log'}</Text>
       </TouchableOpacity>
       <TouchableOpacity style={[styles.btn, { backgroundColor: '#5856D6' }]} onPress={() => setLang(lang === 'vi' ? 'en' : 'vi')}>
         <Text style={styles.btnText}>{t('language')}: {lang === 'vi' ? 'Tiếng Việt' : 'English'}</Text>
