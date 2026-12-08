@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useI18n } from '../i18n';
+import { getUid } from '../session';
 
 const L = {
-  vi: { title: 'Hồ sơ clinician', name: 'Họ tên', spec: 'Chuyên khoa', work: 'Cơ sở làm việc', save: 'Lưu', saved: 'Đã lưu hồ sơ.', back: 'Quay lại', hint: 'Thông tin này được in lên báo cáo PDF.' },
-  en: { title: 'Clinician profile', name: 'Full name', spec: 'Specialty', work: 'Workplace', save: 'Save', saved: 'Profile saved.', back: 'Back', hint: 'This information is printed on the PDF report.' },
+  vi: { title: 'Hồ sơ clinician', name: 'Họ tên', spec: 'Chuyên khoa', work: 'Cơ sở làm việc', save: 'Lưu', saved: 'Đã lưu hồ sơ.', back: 'Quay lại', hint: 'Thông tin này được in lên báo cáo PDF (riêng cho từng tài khoản).' },
+  en: { title: 'Clinician profile', name: 'Full name', spec: 'Specialty', work: 'Workplace', save: 'Save', saved: 'Profile saved.', back: 'Back', hint: 'Printed on the PDF report (per account).' },
 };
 
 export default function ProfileScreen({ onBack }) {
@@ -14,9 +15,10 @@ export default function ProfileScreen({ onBack }) {
   const [name, setName] = useState('');
   const [spec, setSpec] = useState('');
   const [work, setWork] = useState('');
+  const key = 'clinician:' + getUid();
 
   useEffect(() => {
-    AsyncStorage.getItem('clinician')
+    AsyncStorage.getItem(key)
       .then((raw) => {
         if (!raw) return;
         const p = JSON.parse(raw);
@@ -28,7 +30,7 @@ export default function ProfileScreen({ onBack }) {
   }, []);
 
   const save = async () => {
-    await AsyncStorage.setItem('clinician', JSON.stringify({ name: name.trim(), spec: spec.trim(), work: work.trim() }));
+    await AsyncStorage.setItem(key, JSON.stringify({ name: name.trim(), spec: spec.trim(), work: work.trim() }));
     Alert.alert('OK', S.saved);
   };
 

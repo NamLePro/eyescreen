@@ -46,5 +46,5 @@ export async function decryptJson(raw) {
 // FR-34: xóa toàn bộ dữ liệu local của một tài khoản
 export async function wipeUserData(uid) {
   // Fix: Thêm audit:${uid} vào danh sách xóa
-  await AsyncStorage.multiRemove([`patients:${uid}`, `tests:${uid}`, `audit:${uid}`]);
+  await AsyncStorage.multiRemove([`patients:${uid}`, `tests:${uid}`, `audit:${uid}`, `clinician:${uid}`]);
 }

@@ -50,6 +50,9 @@ function ageOf(dob) {
 
 function testTitle(x) {
   if (x.type === 'anti') return `Anti-Saccade • ${x.correctPct}% đúng`;
+  if (x.type === 'vsaccade') return `Saccade dọc • ${x.avgLatency} ms • ${x.accuracy}%`;
+  if (x.type === 'okn') return `OKN • gain ${x.avgGain} • bất đối xứng ${x.asymmetry}%`;
+  if (x.type === 'gaze') return `Gaze-Evoked • ${x.beatRate} nhịp/giây`;
   if (x.type === 'saccade') return `Saccade • ${x.avgLatency} ms • ${x.accuracy}%`;
   return `Smooth Pursuit • gain ${x.gain}`;
 }

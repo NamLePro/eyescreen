@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getUid } from './session';
 
 const T = {
   vi: {
@@ -44,7 +45,7 @@ function svg(trace) {
 
 async function loadClinician() {
   try {
-    const raw = await AsyncStorage.getItem('clinician');
+    const raw = await AsyncStorage.getItem('clinician:' + getUid());
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
     return null;
@@ -130,4 +131,51 @@ export async function exportAntiPdf({ patient, result, notes, lang, createdAt })
       <tr><td>${esc(S.quality)}</td><td>${esc(S[result.quality])} (${Math.round(result.detRatio * 100)}%)</td></tr>
       <tr><td>${esc(S.dur)}</td><td>${Math.round(result.durationMs / 1000)} s</td></tr>`;
   return share(page(S, S.anti, patient, createdAt, clin, body, notes, result.trace));
+}
+
+const TX = {
+  vi: {
+    vsaccade: 'Bài test: Saccade dọc', okn: 'Bài test: OKN (nystagmus vận nhãn)', gaze: 'Bài test: Gaze-Evoked Nystagmus',
+    gainAvg: 'OKN gain trung bình', gainLR: 'Gain phải / trái', asym: 'Bất đối xứng hai chiều', beatsLR: 'Số nhịp giật phải / trái',
+    beatRate: 'Tần số nhịp giật', beats: 'Số nhịp giật', drift: 'Tốc độ trôi về tâm (đơn vị tương đối/giây)',
+    hold: 'Giữ ánh nhìn lệch', sd: 'dao động', rough: 'Bài này chỉ là ước lượng thô ở 60 fps, không dùng để kết luận.',
+  },
+  en: {
+    vsaccade: 'Test: Vertical Saccades', okn: 'Test: OKN (optokinetic nystagmus)', gaze: 'Test: Gaze-Evoked Nystagmus',
+    gainAvg: 'Average OKN gain', gainLR: 'Gain right / left', asym: 'Directional asymmetry', beatsLR: 'Beats right / left',
+    beatRate: 'Beat frequency', beats: 'Beats', drift: 'Drift toward centre (relative units/s)',
+    hold: 'Eccentric gaze hold', sd: 'SD', rough: 'This test is only a rough estimate at 60 fps and must not be used for conclusions.',
+  },
+};
+
+export async function exportExtraPdf({ kind, patient, result, notes, lang, createdAt }) {
+  const S = { ...(T[lang] || T.vi), ...(TX[lang] || TX.vi) };
+  S.ref = S.ref + ' ' + S.rough;
+  const clin = await loadClinician();
+  const row = (k, val) => '<tr><td>' + esc(k) + '</td><td>' + val + '</td></tr>';
+  const col = (flag, text) => '<b style="color:' + COLORS[flag] + '">' + esc(text) + '</b> (' + esc(S[flag]) + ')';
+  let rows = '';
+  if (kind === 'vsaccade') {
+    rows =
+      row(S.lat, col(result.flags.lat, result.avgLatency + ' ms')) +
+      row(S.acc, col(result.flags.acc, result.accuracy + '%')) +
+      row(S.vel, result.avgVelocity.toFixed(2)) +
+      row(S.ou, result.overshoot + ' / ' + result.undershoot) +
+      row(S.valid, result.valid + '/' + result.total);
+  } else if (kind === 'okn') {
+    rows =
+      row(S.gainAvg, col(result.flags.gain, result.avgGain.toFixed(2))) +
+      row(S.gainLR, result.gainR + ' / ' + result.gainL) +
+      row(S.asym, col(result.flags.asym, result.asymmetry + '%')) +
+      row(S.beatsLR, result.beatsR + ' / ' + result.beatsL + ' (' + result.beatRate + '/s)');
+  } else {
+    rows =
+      row(S.beatRate, col(result.flags.beat, result.beatRate + '/s')) +
+      row(S.beats, result.beats) +
+      row(S.drift, col(result.flags.drift, result.drift.toFixed(2))) +
+      row(S.hold, result.holdAcc + '% (' + S.sd + ' ' + result.sd + ')');
+  }
+  rows += row(S.quality, esc(S[result.quality]) + ' (' + Math.round(result.detRatio * 100) + '%)');
+  rows += row(S.dur, Math.round(result.durationMs / 1000) + ' s');
+  return share(page(S, S[kind], patient, createdAt, clin, rows, notes, result.trace));
 }

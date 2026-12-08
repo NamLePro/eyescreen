@@ -11,6 +11,8 @@ import PatientsScreen from './src/screens/PatientsScreen';
 import CameraTestScreen from './src/screens/CameraTestScreen';
 import PursuitTestScreen from './src/screens/PursuitTestScreen';
 import SaccadeTestScreen from './src/screens/SaccadeTestScreen';
+import AntiSaccadeTestScreen from './src/screens/AntiSaccadeTestScreen';
+import ExtraTestScreen from './src/screens/ExtraTestScreen';
 import TestMenuScreen from './src/screens/TestMenuScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -18,6 +20,9 @@ import { SESSION_TIMEOUT_MS } from './src/config';
 import { wipeUserData } from './src/secure';
 import { setProfile } from './src/metrics';
 import { log as logAudit } from './src/audit';
+import { setUid } from './src/session';
+
+const EXTRA = ['vsaccade', 'okn', 'gaze'];
 
 export default function App() {
   const [phase, setPhase] = useState('loading'); // loading | auth | locked | tutorial | home
@@ -34,6 +39,7 @@ export default function App() {
         if (raw) {
           const s = JSON.parse(raw);
           setUser(s.user);
+          setUid(s.user && s.user.id);
           setPhase('locked');
           return;
         }
@@ -59,6 +65,7 @@ export default function App() {
 
   const handleLoggedIn = async (token, u) => {
     await SecureStore.setItemAsync('session', JSON.stringify({ token, user: u }));
+    setUid(u && u.id);
     setUser(u);
     setScreen('home');
     setTestTarget(null);
@@ -70,6 +77,7 @@ export default function App() {
     if (user && user.id) await logAudit(user.id, 'logout', '');
     if (wipe && user && user.id) await wipeUserData(user.id).catch(() => {});
     await SecureStore.deleteItemAsync('session').catch(() => {});
+    setUid(null);
     setUser(null);
     setScreen('home');
     setTestTarget(null);
@@ -77,10 +85,10 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    Alert.alert('Đăng xuất', 'Xóa dữ liệu bệnh nhân và kết quả trên thiết bị này? (nên chọn khi dùng máy chung)', [
+    Alert.alert('Đăng xuất', 'Chọn cách đăng xuất:', [
       { text: 'Hủy', style: 'cancel' },
-      { text: 'Giữ dữ liệu', onPress: () => doLogout(false) },
-      { text: 'Xóa dữ liệu', style: 'destructive', onPress: () => doLogout(true) },
+      { text: 'Đăng xuất (giữ dữ liệu)', onPress: () => doLogout(false) },
+      { text: 'Đăng xuất và XÓA dữ liệu', style: 'destructive', onPress: () => doLogout(true) },
     ]);
   };
 
@@ -107,10 +115,16 @@ export default function App() {
         <TestMenuScreen
           patient={patient}
           onPick={(k) => setTestTarget({ patient, kind: k, queue: [] })}
-          onBattery={() => setTestTarget({ patient, kind: 'pursuit', queue: ['saccade'] })}
+          onBattery={() =>
+            setTestTarget({ patient, kind: 'pursuit', queue: ['saccade', 'vsaccade', 'anti', 'okn', 'gaze'] })
+          }
           onBack={() => setTestTarget(null)}
         />
       );
+    } else if (EXTRA.includes(kind)) {
+      content = <ExtraTestScreen key={kind} kind={kind} user={user} patient={patient} onBack={goMenu} onNext={onNext} />;
+    } else if (kind === 'anti') {
+      content = <AntiSaccadeTestScreen key="anti" user={user} patient={patient} onBack={goMenu} onNext={onNext} />;
     } else if (kind === 'saccade') {
       content = <SaccadeTestScreen key="saccade" user={user} patient={patient} onBack={goMenu} onNext={onNext} />;
     } else {

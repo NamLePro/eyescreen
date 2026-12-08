@@ -14,44 +14,52 @@ const MP = '0.10.14';
 
 const L = {
   vi: {
-    title: 'Saccade ngang', anon: 'Ẩn danh (kết quả không được lưu)', patient: 'Bệnh nhân',
+    title: 'Saccade ngang', titleV: 'Saccade dọc',
+    anon: 'Ẩn danh (kết quả không được lưu)', patient: 'Bệnh nhân',
     ins1: '• Giữ đầu yên, chỉ dùng mắt.',
     ins2: '• Đặt điện thoại cách mặt 30-40 cm, ngang tầm mắt, đủ sáng.',
     ins3: '• Bước 1: nhìn chấm đỏ ở mép trái rồi mép phải (hiệu chỉnh).\n• Bước 2: đếm ngược 3 giây.\n• Bước 3: chấm đỏ nhảy giữa trái, giữa, phải. Nhìn theo thật nhanh và chính xác (khoảng 25 giây).',
+    ins3V: '• Bước 1: nhìn chấm đỏ ở mép trên rồi mép dưới (hiệu chỉnh).\n• Bước 2: đếm ngược 3 giây.\n• Bước 3: chấm đỏ nhảy giữa trên, giữa, dưới. Nhìn theo thật nhanh và chính xác (khoảng 25 giây). Mở mắt tự nhiên, hạn chế chớp.',
     start: 'Bắt đầu test', back: 'Quay lại', error: 'Lỗi',
     calibFail: 'Hiệu chỉnh thất bại. Hãy giữ đầu yên, đủ sáng và thử lại.',
     loadFail: 'Không khởi động được camera hoặc mô hình (cần mạng, cần cho phép camera).',
     analyzeFail: 'Dữ liệu quá ít để tính. Hãy thử lại ở nơi đủ sáng.',
-    result: 'Kết quả Saccade ngang', lat: 'Độ trễ trung bình', acc: 'Độ chính xác', vel: 'Tốc độ đỉnh (đơn vị tương đối/giây)',
+    result: 'Kết quả Saccade ngang', resultV: 'Kết quả Saccade dọc',
+    lat: 'Độ trễ trung bình', acc: 'Độ chính xác', vel: 'Tốc độ đỉnh (đơn vị tương đối/giây)',
     ou: 'Vượt quá / Hụt', valid: 'Lần nhảy phân tích được', quality: 'Chất lượng tín hiệu', trace: 'Vị trí mắt (xanh) so với chấm (xám)',
     notes: 'Ghi chú lâm sàng (tùy chọn)', save: 'Lưu vào hồ sơ', saved: 'Đã lưu vào lịch sử bệnh nhân.',
     repeat: 'Lặp lại test', next: 'Bài tiếp theo ›', lowQ: 'Chất lượng thấp, nên lặp lại test.',
     ref: 'Ngưỡng màu chỉ là giá trị tham chiếu minh họa; bác sĩ quyết định lâm sàng. Đây là công cụ hỗ trợ sàng lọc, không phải thiết bị chẩn đoán. Tốc độ tính theo đơn vị tương đối (chưa quy đổi ra độ/giây).',
+    refV: ' Trục dọc đo bằng tỉ lệ mống mắt so với mi nên độ nhạy thấp hơn trục ngang.',
     green: 'Trong giới hạn', yellow: 'Cần theo dõi', red: 'Bất thường', good: 'Tốt', fair: 'Trung bình', poor: 'Kém',
     w_loading: 'Đang tải mô hình và mở camera...', w_look: 'Nhìn vào chấm đỏ', w_follow: 'Nhìn theo chấm đỏ, giữ đầu yên',
     w_pause: 'Tạm dừng', w_resume: 'Tiếp tục', w_cancel: 'Hủy', w_quality: 'Tín hiệu',
   },
   en: {
-    title: 'Horizontal Saccades', anon: 'Anonymous (result not saved)', patient: 'Patient',
+    title: 'Horizontal Saccades', titleV: 'Vertical Saccades',
+    anon: 'Anonymous (result not saved)', patient: 'Patient',
     ins1: '• Keep your head still, use your eyes only.',
     ins2: '• Hold the phone 30-40 cm away at eye level, with good lighting.',
     ins3: '• Step 1: look at the red dot at the left edge, then the right edge (calibration).\n• Step 2: 3-second countdown.\n• Step 3: the red dot jumps between left, centre and right. Look at it as fast and accurately as you can (about 25 seconds).',
+    ins3V: '• Step 1: look at the red dot at the top edge, then the bottom edge (calibration).\n• Step 2: 3-second countdown.\n• Step 3: the red dot jumps between top, centre and bottom. Look at it as fast and accurately as you can (about 25 seconds). Keep your eyes naturally open and avoid blinking.',
     start: 'Start test', back: 'Back', error: 'Error',
     calibFail: 'Calibration failed. Keep your head still, use good lighting and try again.',
     loadFail: 'Could not start the camera or model (internet and camera permission required).',
     analyzeFail: 'Too little data to analyse. Try again in better lighting.',
-    result: 'Horizontal Saccades result', lat: 'Average latency', acc: 'Accuracy', vel: 'Peak velocity (relative units/s)',
+    result: 'Horizontal Saccades result', resultV: 'Vertical Saccades result',
+    lat: 'Average latency', acc: 'Accuracy', vel: 'Peak velocity (relative units/s)',
     ou: 'Overshoot / Undershoot', valid: 'Jumps analysed', quality: 'Signal quality', trace: 'Eye position (blue) vs target (grey)',
     notes: 'Clinical notes (optional)', save: 'Save to record', saved: 'Saved to the patient history.',
     repeat: 'Repeat test', next: 'Next test ›', lowQ: 'Low quality, consider repeating the test.',
     ref: 'Colour thresholds are illustrative reference values; the clinician decides. This is a screening aid, not a diagnostic device. Velocity is in relative units (not converted to deg/s).',
+    refV: ' The vertical axis is measured from iris position relative to the eyelids, so it is less sensitive than the horizontal axis.',
     green: 'Within range', yellow: 'Monitor', red: 'Abnormal', good: 'Good', fair: 'Fair', poor: 'Poor',
     w_loading: 'Loading model and opening camera...', w_look: 'Look at the red dot', w_follow: 'Follow the red dot, keep your head still',
     w_pause: 'Pause', w_resume: 'Resume', w_cancel: 'Cancel', w_quality: 'Signal',
   },
 };
 
-function buildHtml(S) {
+function buildHtml(S, vertical) {
   const txt = {
     loading: S.w_loading, lookDot: S.w_look, follow: S.w_follow, pause: S.w_pause, resume: S.w_resume,
     cancel: S.w_cancel, quality: S.w_quality, good: S.good, fair: S.fair, poor: S.poor,
@@ -65,23 +73,27 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-appl
 #msg{position:fixed;top:14%;left:0;right:0;text-align:center;font-size:21px;padding:0 20px}
 #big{position:fixed;top:36%;left:0;right:0;text-align:center;font-size:90px;font-weight:bold}
 #q{position:fixed;top:60px;left:12px;padding:6px 12px;border-radius:14px;font-size:15px;font-weight:bold;background:#444}
-video{position:fixed;right:10px;bottom:90px;width:96px;border-radius:8px;opacity:.85;transform:scaleX(-1)}video{position:fixed;right:10px;bottom:90px;width:200px;height:150px;object-fit:cover;border-radius:8px;opacity:.9;transform:scaleX(-1)}
+video{position:fixed;right:10px;bottom:90px;width:200px;height:150px;object-fit:cover;border-radius:8px;opacity:.9;transform:scaleX(-1)}
 #ov{position:fixed;right:10px;bottom:90px;width:200px;height:150px;transform:scaleX(-1);pointer-events:none}
 #bar{position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center}
 button{font-size:17px;padding:10px 22px;border:0;border-radius:10px;color:#fff;background:#3a3a3c;margin:0 8px}
 </style></head>
 <body>
 <div id="msg"></div><div id="big"></div><div id="dot"></div><div id="q"></div>
-<video id="v" playsinline muted autoplay></video><video id="v" playsinline muted autoplay></video>
+<video id="v" playsinline muted autoplay></video>
 <canvas id="ov" width="200" height="150"></canvas>
 <div id="bar"><button id="pause"></button><button id="cancel"></button></div>
 <script type="module">
 const C = ${JSON.stringify(SCFG)};
 const TXT = ${JSON.stringify(txt)};
+const VERT = ${vertical ? 'true' : 'false'};
 const $ = (id) => document.getElementById(id);
 const post = (o) => window.ReactNativeWebView.postMessage(JSON.stringify(o));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const setDot = (p) => { $('dot').style.left = ((0.5 + p * 0.45) * window.innerWidth) + 'px'; };
+const setDot = (p) => {
+  if (VERT) { $('dot').style.top = ((0.5 + p * 0.36) * window.innerHeight) + 'px'; }
+  else { $('dot').style.left = ((0.5 + p * 0.45) * window.innerWidth) + 'px'; }
+};
 const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 $('pause').textContent = TXT.pause;
 $('cancel').textContent = TXT.cancel;
@@ -139,7 +151,7 @@ function drawOv(res) {
   if (!res.faceLandmarks || !res.faceLandmarks.length) return;
   const l = res.faceLandmarks[0];
   octx.fillStyle = '#34c759';
-  [33, 133, 362, 263].forEach((i) => { octx.beginPath(); octx.arc(l[i].x * ov.width, l[i].y * ov.height, 2, 0, 6.283); octx.fill(); });
+  (VERT ? [159, 145, 386, 374] : [33, 133, 362, 263]).forEach((i) => { octx.beginPath(); octx.arc(l[i].x * ov.width, l[i].y * ov.height, 2, 0, 6.283); octx.fill(); });
   octx.fillStyle = '#ff3b30';
   [468, 473].forEach((i) => { octx.beginPath(); octx.arc(l[i].x * ov.width, l[i].y * ov.height, 3, 0, 6.283); octx.fill(); });
 }
@@ -153,9 +165,18 @@ function step() {
     if (res.faceLandmarks && res.faceLandmarks.length) {
       const l = res.faceLandmarks[0];
       if (l[468] && l[473]) {
-        const a = (l[468].x - l[33].x) / (l[133].x - l[33].x);
-        const b = (l[473].x - l[362].x) / (l[263].x - l[362].x);
-        h = (a + b) / 2;
+        if (VERT) {
+          const dl = l[145].y - l[159].y, dr = l[374].y - l[386].y;
+          if (dl > 0.006 && dr > 0.006) {
+            const a = (l[468].y - l[159].y) / dl;
+            const b = (l[473].y - l[386].y) / dr;
+            h = (a + b) / 2;
+          }
+        } else {
+          const a = (l[468].x - l[33].x) / (l[133].x - l[33].x);
+          const b = (l[473].x - l[362].x) / (l[263].x - l[362].x);
+          h = (a + b) / 2;
+        }
       }
     }
     curH = h;
@@ -217,7 +238,7 @@ async function calibrate(p) {
     requestAnimationFrame(step);
     await sleep(800);
 
-       const P = [-1, 1, 0, -0.5, 0.5];
+    const P = [-1, 1, 0, -0.5, 0.5];
     const xs = [], ys = [];
     for (let i = 0; i < P.length; i++) {
       const m = await calibrate(P[i]);
@@ -276,11 +297,12 @@ function Chart({ tg, e, width }) {
   );
 }
 
-export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
+export default function SaccadeTestScreen({ user, patient, onBack, onNext, vertical = false }) {
   const { lang } = useI18n();
   const S = L[lang] || L.vi;
   const { width } = useWindowDimensions();
   const uid = user && user.id ? user.id : 'unknown';
+  const T = vertical ? S.titleV : S.title;
 
   const [phase, setPhase] = useState('intro'); // intro | running | result
   const [runId, setRunId] = useState(0);
@@ -288,7 +310,7 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
   const [notes, setNotes] = useState('');
   const [saved, setSaved] = useState(false);
 
-  const html = useMemo(() => withKit(buildHtml(S), lang), [lang]);
+  const html = useMemo(() => withKit(buildHtml(S, vertical), lang), [lang, vertical]);
   const start = () => {
     setRunId((r) => r + 1);
     setResult(null);
@@ -318,16 +340,17 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
     await testStore.addTest(uid, {
       patientId: patient.id,
       patientName: patient.name,
-      type: 'saccade',
+      type: vertical ? 'saccadeV' : 'saccade',
       notes: notes.trim(),
       ...result,
     });
     setSaved(true);
     Alert.alert('OK', S.saved);
   };
-    const exportPdf = async () => {
+
+  const exportPdf = async () => {
     try {
-      await exportSaccadePdf({ patient, result, notes, lang });
+      await exportSaccadePdf({ patient, result, notes, lang, vertical });
       logAudit(uid, 'export_pdf', patient ? patient.name : 'anonymous');
     } catch (e) {
       Alert.alert(S.error, String(e && e.message ? e.message : e));
@@ -353,7 +376,7 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
   if (phase === 'result' && result) {
     return (
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{S.result}</Text>
+        <Text style={styles.title}>{vertical ? S.resultV : S.result}</Text>
         <Text style={styles.sub}>{patient ? `${S.patient}: ${patient.name}` : S.anon}</Text>
 
         <View style={styles.card}>
@@ -397,7 +420,7 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
           <Text style={styles.small}>{S.anon}</Text>
         )}
         <TouchableOpacity style={[styles.btn, { backgroundColor: '#AF52DE' }]} onPress={exportPdf}>
-        <Text style={styles.btnText}>📄 PDF</Text>
+          <Text style={styles.btnText}>📄 PDF</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btn} onPress={start}><Text style={styles.btnText}>{S.repeat}</Text></TouchableOpacity>
         {onNext && (
@@ -405,7 +428,7 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
             <Text style={styles.btnText}>{S.next}</Text>
           </TouchableOpacity>
         )}
-        <Text style={styles.ref}>{S.ref}</Text>
+        <Text style={styles.ref}>{S.ref}{vertical ? S.refV : ''}</Text>
         <TouchableOpacity onPress={onBack} style={styles.linkBtn}><Text style={styles.link}>{S.back}</Text></TouchableOpacity>
       </ScrollView>
     );
@@ -413,12 +436,12 @@ export default function SaccadeTestScreen({ user, patient, onBack, onNext }) {
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Text style={styles.title}>{S.title}</Text>
+      <Text style={styles.title}>{T}</Text>
       <Text style={styles.sub}>{patient ? `${S.patient}: ${patient.name}` : S.anon}</Text>
       <View style={styles.card}>
         <Text style={styles.ins}>{S.ins1}</Text>
         <Text style={styles.ins}>{S.ins2}</Text>
-        <Text style={styles.ins}>{S.ins3}</Text>
+        <Text style={styles.ins}>{vertical ? S.ins3V : S.ins3}</Text>
       </View>
       <TouchableOpacity style={styles.btn} onPress={start}><Text style={styles.btnText}>{S.start}</Text></TouchableOpacity>
       <TouchableOpacity onPress={onBack} style={styles.linkBtn}><Text style={styles.link}>{S.back}</Text></TouchableOpacity>

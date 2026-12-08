@@ -38,7 +38,7 @@ export default function ReplayScreen({ test, onBack }) {
   return (
     <ScrollView contentContainerStyle={styles.pad}>
       <Text style={styles.title}>{S.title}</Text>
-      <Text style={styles.sub}>{test.patientName || ''} • {test.type === 'saccade' ? 'Saccade' : 'Smooth Pursuit'}</Text>
+      <Text style={styles.sub}>{test.patientName || ''} • {({ anti: 'Anti-Saccade', saccade: 'Saccade', vsaccade: 'Saccade dọc', okn: 'OKN', gaze: 'Gaze-Evoked' })[test.type] || 'Smooth Pursuit'}</Text>
 
       <View style={[styles.track, { width: W }]}>
         <View style={[styles.dot, { left: pos(tr.tg[idx]), backgroundColor: '#FF3B30' }]} />
